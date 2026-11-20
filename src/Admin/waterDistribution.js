@@ -1071,10 +1071,14 @@ const WaterDistribution = () => {
             <label>Remarks</label>
             <input
               type="text"
+              list="wd-remarks-filter-options"
               value={remarksFilter}
               onChange={(e) => setRemarksFilter(e.target.value)}
-              placeholder="Remark contains…"
+              placeholder="Type or pick a remark"
             />
+            <datalist id="wd-remarks-filter-options">
+              {commentSuggestions.map((c) => <option key={c} value={c} />)}
+            </datalist>
           </div>
 
           <div className="filter-group">

@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { ref, onValue } from 'firebase/database';
 import { database } from '../Auth/firebase';
 import { UserContext } from '../Auth/userContext';
@@ -140,6 +141,19 @@ const Trash = () => {
     }
   };
 
+  const { sorted: sortedRows, th } = useTableSort(rows, {
+    section: (r) => r.section,
+    date: (r) => r.date,
+    customer: (r) => (r.customer === '—' ? '' : r.customer),
+    item: (r) => r.item,
+    quantity: (r) => r.quantity,
+    amount: (r) => r.amount,
+    status: (r) => r.status,
+    remark: (r) => r.remark,
+    deletedBy: (r) => r.deletedBy,
+    deletedAt: (r) => r.deletedAt,
+  });
+
   return (
     <div className="page-shell">
       <PageHeader
@@ -179,21 +193,21 @@ const Trash = () => {
           <table className="data-table dense">
             <thead>
               <tr>
-                <th>Section</th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Item</th>
-                <th className="text-right">Quantity</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Remark</th>
-                <th>Deleted By</th>
-                <th>Deleted At</th>
+                {th('section', 'Section')}
+                {th('date', 'Date')}
+                {th('customer', 'Customer')}
+                {th('item', 'Item')}
+                {th('quantity', 'Quantity', { className: 'text-right' })}
+                {th('amount', 'Amount')}
+                {th('status', 'Status')}
+                {th('remark', 'Remark')}
+                {th('deletedBy', 'Deleted By')}
+                {th('deletedAt', 'Deleted At')}
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
+              {sortedRows.map((row) => (
                 <tr key={row.key}>
                   <td>{row.section}</td>
                   <td className="date-cell"><span className="date-display">{formatDate(row.date)}</span></td>

@@ -474,6 +474,7 @@
 
 
 import React, { useContext, useEffect, useState } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { database } from '../Auth/firebase';
 import { ref, get, update, remove } from 'firebase/database';
 import '../CSS/transactions.css';
@@ -1046,6 +1047,19 @@ const Transactions = () => {
     return months[monthNumber - 1] || '';
   };
 
+  const { sorted: sortedTransactions, th } = useTableSort(filteredTransactions, {
+    date: (t) => t.dateScanned,
+    barcode: (t) => t.barcode,
+    product: (t) => t.productName,
+    quantity: (t) => toNumber(t.quantity),
+    sellPrice: (t) => getTransactionMetrics(t).unitSellPrice,
+    buyPrice: (t) => getTransactionMetrics(t).unitPurchasePrice,
+    purchaseCost: (t) => getTransactionMetrics(t).purchaseCost,
+    totalSell: (t) => getTransactionMetrics(t).totalSellPrice,
+    profit: (t) => getTransactionMetrics(t).profit,
+    status: (t) => t.paymentStatus,
+  });
+
   return (
     <div className="transactions-container">
       <PageHeader
@@ -1177,21 +1191,21 @@ const Transactions = () => {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Barcode</th>
-                <th>Product</th>
-                <th>Quantity</th>
-                <th>Sell Price</th>
-                <th>Purchasing Price</th>
-                <th>Total Purchasing Price</th>
-                <th>Total Sell Price</th>
-                <th>Profit</th>
-                <th>Status</th>
+                {th('date', 'Date')}
+                {th('barcode', 'Barcode')}
+                {th('product', 'Product')}
+                {th('quantity', 'Quantity')}
+                {th('sellPrice', 'Sell Price')}
+                {th('buyPrice', 'Purchasing Price')}
+                {th('purchaseCost', 'Total Purchasing Price')}
+                {th('totalSell', 'Total Sell Price')}
+                {th('profit', 'Profit')}
+                {th('status', 'Status')}
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-  {filteredTransactions.map((item) => {
+  {sortedTransactions.map((item) => {
     const editingMetrics = editing === item.id
       ? getTransactionMetrics(item, {
         quantity: toNumber(editedValues.quantity ?? item.quantity),

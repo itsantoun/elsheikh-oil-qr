@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { useSortState, applySort } from '../utils/tableSort';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { database } from '../Auth/firebase';
@@ -885,6 +886,16 @@ const ClientReports = () => {
   const setRangeMonth = () => { const d = new Date(); d.setMonth(d.getMonth() - 1); setDateFrom(isoOf(d)); setDateTo(isoOf(new Date())); };
 
   // ── Render ────────────────────────────────────────────────────────────────────
+  // Click-to-sort state. Statement rows sort within their section.
+  const statementSort = useSortState();
+  const savedSort = useSortState();
+  const historySort = useSortState();
+  const statementColumns = {
+    quantity: (r) => (r.quantity ? toNumber(r.quantity) : null),
+    unitPrice: (r) => (toNumber(r.quantity) > 0 ? r.total / toNumber(r.quantity) : null),
+    total: (r) => toNumber(r.total),
+  };
+
   return (
     <div className="page-shell">
       <div className="page-shell-header">
@@ -1027,13 +1038,13 @@ const ClientReports = () => {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Date</th>
-                    <th>{isEmployeeReport ? 'Client' : 'Item'}</th>
-                    {hasEmployeeColumn(statement.sections) && <th>Employee</th>}
-                    <th className="text-right">Quantity</th>
-                    <th className="text-right">Price per unit</th>
-                    <th>Status</th>
-                    <th className="text-right">Total</th>
+                    {statementSort.th('date', 'Date')}
+                    {statementSort.th('item', isEmployeeReport ? 'Client' : 'Item')}
+                    {hasEmployeeColumn(statement.sections) && statementSort.th('employee', 'Employee')}
+                    {statementSort.th('quantity', 'Quantity', { className: 'text-right' })}
+                    {statementSort.th('unitPrice', 'Price per unit', { className: 'text-right' })}
+                    {statementSort.th('status', 'Status')}
+                    {statementSort.th('total', 'Total', { className: 'text-right' })}
                   </tr>
                 </thead>
                 <tbody>
@@ -1042,7 +1053,7 @@ const ClientReports = () => {
                       <tr style={{ background: 'var(--surface-2, #e9f0fa)' }}>
                         <td colSpan={hasEmployeeColumn(statement.sections) ? 7 : 6} style={{ fontWeight: 700 }}>{g.section}</td>
                       </tr>
-                      {g.rows.map((r) => (
+                      {applySort(g.rows, statementSort.sort, statementColumns).map((r) => (
                         <tr key={r.key}>
                           <td>{formatDate(r.date)}</td>
                           <td>{r.item}</td>
@@ -1093,17 +1104,17 @@ const ClientReports = () => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Generated</th>
-                  <th>Client / Employee</th>
-                  <th>Type</th>
-                  <th>Range</th>
-                  <th className="text-right">Total</th>
-                  <th>By</th>
+                  {historySort.th('generatedAt', 'Generated')}
+                  {historySort.th('customerName', 'Client / Employee')}
+                  {historySort.th('typeFilter', 'Type')}
+                  {historySort.th('rangeLabel', 'Range')}
+                  {historySort.th('grandTotal', 'Total', { className: 'text-right' })}
+                  {historySort.th('generatedBy', 'By')}
                   <th></th>
                 </tr>
               </thead>
               <tbody>
-                {visibleHistory.map((h) => (
+                {applySort(visibleHistory, historySort.sort).map((h) => (
                   <tr key={h.id} style={h.id === viewingHistoryId ? { background: 'var(--surface-2, #e9f0fa)' } : undefined}>
                     <td>{formatDate(h.generatedAt)}</td>
                     <td>{h.customerName}{h.reportFor === 'employee' && <span className="ui-card-subtle"> (Employee)</span>}</td>
@@ -1143,13 +1154,13 @@ const ClientReports = () => {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>{viewedEntry.reportFor === 'employee' ? 'Client' : 'Item'}</th>
-                      {hasEmployeeColumn(viewedEntry.sections) && <th>Employee</th>}
-                      <th className="text-right">Quantity</th>
-                      <th className="text-right">Price per unit</th>
-                      <th>Status</th>
-                      <th className="text-right">Total</th>
+                      {savedSort.th('date', 'Date')}
+                      {savedSort.th('item', viewedEntry.reportFor === 'employee' ? 'Client' : 'Item')}
+                      {hasEmployeeColumn(viewedEntry.sections) && savedSort.th('employee', 'Employee')}
+                      {savedSort.th('quantity', 'Quantity', { className: 'text-right' })}
+                      {savedSort.th('unitPrice', 'Price per unit', { className: 'text-right' })}
+                      {savedSort.th('status', 'Status')}
+                      {savedSort.th('total', 'Total', { className: 'text-right' })}
                     </tr>
                   </thead>
                   <tbody>
@@ -1158,7 +1169,7 @@ const ClientReports = () => {
                         <tr style={{ background: 'var(--surface-2, #e9f0fa)' }}>
                           <td colSpan={hasEmployeeColumn(viewedEntry.sections) ? 7 : 6} style={{ fontWeight: 700 }}>{g.section}</td>
                         </tr>
-                        {g.rows.map((r) => (
+                        {applySort(g.rows, savedSort.sort, statementColumns).map((r) => (
                           <tr key={r.key}>
                             <td>{formatDate(r.date)}</td>
                             <td>{r.item}</td>

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { useSortState, sortRows } from '../utils/tableSort';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { database } from '../Auth/firebase';
 import { ref, get, update, onValue } from 'firebase/database';
 import { UserContext } from '../Auth/userContext';
 import '../CSS/soldItems.css';
-import { IconRefresh, IconX, IconPlus, IconEdit, IconTrash, IconArrowUpDown } from '../utils/icons';
+import { IconRefresh, IconX, IconPlus, IconEdit, IconTrash } from '../utils/icons';
 import PageHeader from '../Components/PageHeader';
 import { useConfirmDialog } from '../Components/ConfirmDialog';
 import { moveToTrash } from '../utils/trash';
@@ -54,28 +55,9 @@ const WaterDistribution = () => {
   const [customerSearch, setCustomerSearch] = useState('');
   // Entries whose remark contains this text — blank = no filter.
   const [remarksFilter, setRemarksFilter] = useState('');
-  // Clicking the Customer, Employee or Status header cycles A→Z, Z→A, then
-  // back to newest first; clicking another header starts that one at A→Z.
-  const [tableSort, setTableSort] = useState({ field: '', order: '' });
-  const cycleSort = (field) => setTableSort((prev) => {
-    if (prev.field !== field) return { field, order: 'asc' };
-    return prev.order === 'asc' ? { field, order: 'desc' } : { field: '', order: '' };
-  });
-  const sortableHeader = (field, label) => {
-    const order = tableSort.field === field ? tableSort.order : '';
-    return (
-      <th
-        className="sortable-header"
-        onClick={() => cycleSort(field)}
-        title={order === 'asc' ? 'Sorted A→Z — click for Z→A' : order === 'desc' ? 'Sorted Z→A — click for newest first' : `Sort by ${label.toLowerCase()} A→Z`}
-      >
-        <div className="header-content">
-          {label}
-          <span className="sort-icon">{order === 'asc' ? '↑' : order === 'desc' ? '↓' : <IconArrowUpDown />}</span>
-        </div>
-      </th>
-    );
-  };
+  // Clicking a column header sorts by it: ascending, descending, then back
+  // to newest first. Print follows the same order.
+  const { sort: tableSort, th: sortableHeader } = useSortState();
   const [employeeFilter, setEmployeeFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
   // Empty array = no filter (show all statuses). Multi-select: any status in
@@ -384,20 +366,19 @@ const WaterDistribution = () => {
 
     const byDate = sortByDate(result, 'desc');
     if (!tableSort.field) return byDate;
-    // Stable sort, so entries with the same value stay newest first; entries
-    // with no value always go last.
     const sortValue = {
+      date: (e) => e.date,
       customer: (e) => recordCustomerName(e, customerIndex),
       employee: (e) => entryEmployeeName(e),
+      type: (e) => getDistributionTypeLabel(e.distributionType),
+      quantity: (e) => toNumber(e.quantity),
+      unitPrice: (e) => toNumber(e.unitPrice),
+      totalPrice: (e) => toNumber(e.totalPrice),
       status: (e) => e.paymentStatus || 'Unpaid',
+      datePaid: (e) => (e.paymentStatus === 'Paid' ? e.datePaid : ''),
+      remark: (e) => e.remark,
     }[tableSort.field];
-    const dir = tableSort.order === 'asc' ? 1 : -1;
-    return [...byDate].sort((a, b) => {
-      const va = String(sortValue(a) || '').trim();
-      const vb = String(sortValue(b) || '').trim();
-      if (!va || !vb) return (va ? 0 : 1) - (vb ? 0 : 1);
-      return dir * va.localeCompare(vb, undefined, { sensitivity: 'base' });
-    });
+    return sortRows(byDate, sortValue, tableSort.order);
   }, [entries, customerIndex, entryEmployeeName, customerSearchMatches, customerFilter, remarksFilter, tableSort, employeeFilter, typeFilter, paymentStatusFilters, dateFromFilter, dateToFilter]);
 
   // The saved selection is never pruned automatically — a refresh can deliver
@@ -1299,16 +1280,16 @@ const WaterDistribution = () => {
                 <th style={{ width: 32 }}>
                   <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} title="Select all" />
                 </th>
-                <th>Date</th>
+                {sortableHeader('date', 'Date')}
                 {sortableHeader('customer', 'Customer')}
                 {sortableHeader('employee', 'Employee')}
-                <th>Type</th>
-                <th className="text-right">Quantity</th>
-                <th>Unit Price</th>
-                <th>Total Price</th>
+                {sortableHeader('type', 'Type')}
+                {sortableHeader('quantity', 'Quantity', { className: 'text-right' })}
+                {sortableHeader('unitPrice', 'Unit Price')}
+                {sortableHeader('totalPrice', 'Total Price')}
                 {sortableHeader('status', 'Status')}
-                <th>Date Paid</th>
-                <th>Remark</th>
+                {sortableHeader('datePaid', 'Date Paid')}
+                {sortableHeader('remark', 'Remark')}
                 <th>Actions</th>
               </tr>
             </thead>

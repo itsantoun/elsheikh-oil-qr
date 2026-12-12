@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { database } from '../Auth/firebase';
 import { ref, get, update, onValue } from 'firebase/database';
 import { UserContext } from '../Auth/userContext';
@@ -584,6 +585,18 @@ const WaterFilling = () => {
   };
 
   // ── Render ───────────────────────────────────────
+  const { sorted: sortedEntries, th } = useTableSort(filtered, {
+    date: (e) => e.date,
+    customer: (e) => customerNameOf(e),
+    type: (e) => getTransactionTypeLabel(e.transactionType),
+    quantity: (e) => toNumber(e.quantity),
+    premium: (e) => (e.premiumCurrency ? toNumber(e.unitPremium) : null),
+    total: (e) => (e.premiumCurrency ? toNumber(e.totalPremium) : null),
+    status: (e) => e.paymentStatus,
+    datePaid: (e) => (e.paymentStatus === 'Paid' ? e.datePaid : ''),
+    remark: (e) => e.remark,
+  });
+
   return (
     <div className="page-shell">
       <PageHeader
@@ -792,20 +805,20 @@ const WaterFilling = () => {
                 <th>
                   <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} title="Select all" />
                 </th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Type</th>
-                <th className="text-right">Qty</th>
-                <th>Premium</th>
-                <th>Total</th>
-                <th>Status</th>
-                <th>Paid On</th>
-                <th>Remark</th>
+                {th('date', 'Date')}
+                {th('customer', 'Customer')}
+                {th('type', 'Type')}
+                {th('quantity', 'Qty', { className: 'text-right' })}
+                {th('premium', 'Premium')}
+                {th('total', 'Total')}
+                {th('status', 'Status')}
+                {th('datePaid', 'Paid On')}
+                {th('remark', 'Remark')}
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((e) => (
+              {sortedEntries.map((e) => (
                 <tr key={e.id} className={selectedIds.includes(e.id) ? 'checked-row' : ''}>
                   <td>
                     <input type="checkbox" checked={selectedIds.includes(e.id)} onChange={() => toggleSelected(e.id)} />

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import '../CSS/soldItems.css';
 import PageHeader from '../Components/PageHeader';
 import { useActivityLog, ActivityDetailsModal, formatDateTime, formatValue } from '../Components/ActivityLog';
@@ -42,6 +43,14 @@ const ActivityLogPage = () => {
     setSearch(''); setSection('All'); setAction('All'); setPerson('All'); setDateFrom(''); setDateTo('');
   };
   const anyFilter = search || section !== 'All' || action !== 'All' || person !== 'All' || dateFrom || dateTo;
+
+  const { sorted, th } = useTableSort(filtered, {
+    at: (e) => e.at,
+    by: (e) => formatValue(e.by),
+    section: (e) => e.section,
+    action: (e) => e.action,
+    summary: (e) => e.summary,
+  });
 
   return (
     <div className="page-shell">
@@ -106,15 +115,15 @@ const ActivityLogPage = () => {
           <table className="data-table dense">
             <thead>
               <tr>
-                <th>When</th>
-                <th>By</th>
-                <th>Section</th>
-                <th>Change</th>
-                <th>What happened</th>
+                {th('at', 'When')}
+                {th('by', 'By')}
+                {th('section', 'Section')}
+                {th('action', 'Change')}
+                {th('summary', 'What happened')}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((e) => (
+              {sorted.map((e) => (
                 <tr key={e.id} onClick={() => setSelected(e)} style={{ cursor: 'pointer' }} title="Show details">
                   <td className="date-cell"><span className="date-display">{formatDateTime(e.at)}</span></td>
                   <td>{formatValue(e.by)}</td>

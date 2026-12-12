@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useContext } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { ref, get, set, update, remove, push } from "firebase/database";
 import { database } from '../Auth/firebase';
 import '../CSS/admin.css';
-import { IconRefresh, IconBarChart, IconSave, IconPlus, IconX, IconCheck, IconAlertTriangle, IconPackage, IconPause, IconEdit, IconTrash, IconArrowUpDown, IconCornerUpLeft } from '../utils/icons';
+import { IconRefresh, IconBarChart, IconSave, IconPlus, IconX, IconCheck, IconAlertTriangle, IconPackage, IconPause, IconEdit, IconTrash, IconCornerUpLeft } from '../utils/icons';
 import { useExpiryNotifications } from '../utils/useExpiryNotifications';
 import { useConfirmDialog } from '../Components/ConfirmDialog';
 import { getBatchCode } from '../utils/productBatches';
@@ -31,7 +32,7 @@ const FetchProducts = () => {
   const [errorMessage, setErrorMessage] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('products');
-  const [sortBy, setSortBy] = useState({ field: 'name', order: 'asc' });
+  const [sortBy] = useState({ field: 'name', order: 'asc' });
   const [scopeFilter, setScopeFilter] = useState('all'); // all | oil | filter | maghsal | other
   const [stockGroup, setStockGroup] = useState('oil-filter'); // 'oil-filter' | 'maghsal'
 
@@ -602,13 +603,6 @@ const FetchProducts = () => {
     });
   };
 
-  const handleSort = (field) => {
-    setSortBy((prev) => ({
-      field,
-      order: prev.field === field && prev.order === 'asc' ? 'desc' : 'asc',
-    }));
-  };
-
   const handleClearSearch = () => {
     setSearchTerm('');
     const base = products.filter(inStockGroup);
@@ -618,10 +612,20 @@ const FetchProducts = () => {
     setFilteredProducts(scopedProducts);
   };
 
-  const getSortIcon = (field) => {
-    if (sortBy.field !== field) return <IconArrowUpDown />;
-    return sortBy.order === 'asc' ? '↑' : '↓';
+  const productSortColumns = {
+    barcode: (p) => getBatchCode(p),
+    name: (p) => p.name,
+    type: (p) => p.productType,
+    quantity: (p) => toNumber(p.quantity),
+    sellPrice: (p) => toNumber(p.itemCost),
+    buyPrice: (p) => toNumber(p.purchasingPrice),
+    purchaseCost: (p) => getProfitMetrics(p).purchaseCost,
+    unitProfit: (p) => getProfitMetrics(p).unitProfit,
+    totalProfit: (p) => getProfitMetrics(p).totalProfit,
+    heldDate: (p) => p.heldDate,
   };
+  const productsTable = useTableSort(filteredProducts, productSortColumns);
+  const heldTable = useTableSort(heldProducts, productSortColumns);
 
   const filteredProductsProfitTotal = filteredProducts.reduce(
     (sum, product) => sum + getProfitMetrics(product).totalProfit,
@@ -974,44 +978,20 @@ const FetchProducts = () => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th
-                    onClick={() => handleSort('id')}
-                    className="sortable-header col-barcode"
-                  >
-                    <div className="header-content">
-                      Barcode
-                      <span className="sort-icon">{getSortIcon('id')}</span>
-                    </div>
-                  </th>
-                  <th 
-                    onClick={() => handleSort('name')}
-                    className="sortable-header col-name"
-                  >
-                    <div className="header-content">
-                      Product Name
-                      <span className="sort-icon">{getSortIcon('name')}</span>
-                    </div>
-                  </th>
-                  <th
-                    onClick={() => handleSort('productType')}
-                    className="sortable-header col-type"
-                  >
-                    <div className="header-content">
-                      Type
-                      <span className="sort-icon">{getSortIcon('productType')}</span>
-                    </div>
-                  </th>
-                  <th className="text-right col-quantity">Qty</th>
-                  <th className="text-right col-money">Sell Price</th>
-                  <th className="text-right col-money">Buy Price</th>
-                  <th className="text-right col-money">Total Purchasing Price</th>
-                  <th className="text-right col-money">Unit Profit</th>
-                  <th className="text-right col-money">Total Profit</th>
+                  {productsTable.th('barcode', 'Barcode', { className: 'col-barcode' })}
+                  {productsTable.th('name', 'Product Name', { className: 'col-name' })}
+                  {productsTable.th('type', 'Type', { className: 'col-type' })}
+                  {productsTable.th('quantity', 'Qty', { className: 'text-right col-quantity' })}
+                  {productsTable.th('sellPrice', 'Sell Price', { className: 'text-right col-money' })}
+                  {productsTable.th('buyPrice', 'Buy Price', { className: 'text-right col-money' })}
+                  {productsTable.th('purchaseCost', 'Total Purchasing Price', { className: 'text-right col-money' })}
+                  {productsTable.th('unitProfit', 'Unit Profit', { className: 'text-right col-money' })}
+                  {productsTable.th('totalProfit', 'Total Profit', { className: 'text-right col-money' })}
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.map((product) => {
+                {productsTable.sorted.map((product) => {
                   const metrics = getProfitMetrics(product);
                   return (
                   <tr 
@@ -1228,21 +1208,21 @@ const FetchProducts = () => {
             <table className="data-table dense">
               <thead>
                 <tr>
-                  <th className="col-barcode">Barcode</th>
-                  <th className="col-name">Product Name</th>
-                  <th className="col-type">Type</th>
-                  <th className="text-right col-quantity">Qty</th>
-                  <th className="text-right col-money">Sell Price</th>
-                  <th className="text-right col-money">Buy Price</th>
-                  <th className="text-right col-money">Total Purchasing Price</th>
-                  <th className="text-right col-money">Unit Profit</th>
-                  <th className="text-right col-money">Total Profit</th>
-                  <th>Hold Date</th>
+                  {heldTable.th('barcode', 'Barcode', { className: 'col-barcode' })}
+                  {heldTable.th('name', 'Product Name', { className: 'col-name' })}
+                  {heldTable.th('type', 'Type', { className: 'col-type' })}
+                  {heldTable.th('quantity', 'Qty', { className: 'text-right col-quantity' })}
+                  {heldTable.th('sellPrice', 'Sell Price', { className: 'text-right col-money' })}
+                  {heldTable.th('buyPrice', 'Buy Price', { className: 'text-right col-money' })}
+                  {heldTable.th('purchaseCost', 'Total Purchasing Price', { className: 'text-right col-money' })}
+                  {heldTable.th('unitProfit', 'Unit Profit', { className: 'text-right col-money' })}
+                  {heldTable.th('totalProfit', 'Total Profit', { className: 'text-right col-money' })}
+                  {heldTable.th('heldDate', 'Hold Date')}
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {heldProducts.map((product) => {
+                {heldTable.sorted.map((product) => {
                   const metrics = getProfitMetrics(product);
                   return (
                   <tr key={product.id}>

@@ -1,4 +1,5 @@
 import React, { useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useSortState, applySort } from '../utils/tableSort';
 import { ref, get, update, push, set, remove, onValue } from 'firebase/database';
 import { database } from '../Auth/firebase';
 import { BrowserMultiFormatReader } from '@zxing/library';
@@ -1088,6 +1089,34 @@ const RemainingProducts = () => {
 
   // One row per product, with its price batches summed. A product with more
   // than one price can be expanded to show (and directly edit) each price.
+  // Click-to-sort state for each table on this page (the tables are drawn by
+  // the render helpers below, so the state lives up here).
+  const checkSort = useSortState();
+  const pendingSort = useSortState();
+  const monthlySort = useSortState();
+  const historyEntriesSort = useSortState();
+  const archivedProductsSort = useSortState();
+  const archivedSoldSort = useSortState();
+  const archivedChecksSort = useSortState();
+  const archivedHistorySort = useSortState();
+  const archivesListSort = useSortState();
+  const groupSortColumns = (pendingTab) => ({
+    barcode: (g) => getBatchCode(g.root),
+    name: (g) => g.root.name,
+    type: (g) => g.root.productType,
+    current: (g) => groupStats(g.batches).current,
+    movement: (g) => groupStats(g.batches).movement,
+    expected: (g) => groupStats(g.batches).expected,
+    status: (g) => {
+      const pendingIds = new Set(pendingChecks.map((c) => c.id));
+      const isPending = g.batches.some((b) => pendingIds.has(b.id));
+      if (!pendingTab) return isPending ? 'Pending' : 'OK';
+      if (isPending) return 'Inaccurate';
+      if (g.batches.some((b) => !allCheckedProductIds.has(b.id))) return 'Not Checked';
+      return 'Stock-In Pending';
+    },
+  });
+
   const renderGroupRows = (group, { pendingTab = false } = {}) => {
     const { key, root, batches } = group;
     const multi = batches.length > 1;
@@ -1283,21 +1312,19 @@ const RemainingProducts = () => {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Barcode</th>
-                  <th>Product Name</th>
-                  <th>Type</th>
-                  <th className="text-right">Current Stock</th>
-                  <th className="text-right" title={`${stockGroup === 'maghsal' ? 'Used' : 'Sold'} since last stock check`}>
-                    {stockGroup === 'maghsal' ? 'Used Since Check' : 'Sold Since Check'}
-                  </th>
-                  <th className="text-right">Expected Remaining</th>
+                  {checkSort.th('barcode', 'Barcode')}
+                  {checkSort.th('name', 'Product Name')}
+                  {checkSort.th('type', 'Type')}
+                  {checkSort.th('current', 'Current Stock', { className: 'text-right' })}
+                  {checkSort.th('movement', stockGroup === 'maghsal' ? 'Used Since Check' : 'Sold Since Check', { className: 'text-right', title: `${stockGroup === 'maghsal' ? 'Used' : 'Sold'} since last stock check (click to sort)` })}
+                  {checkSort.th('expected', 'Expected Remaining', { className: 'text-right' })}
                   <th className="text-right">Counted Qty</th>
-                  <th>Status</th>
+                  {checkSort.th('status', 'Status')}
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredGroups.map(group => renderGroupRows(group))}
+                {applySort(filteredGroups, checkSort.sort, groupSortColumns(false)).map(group => renderGroupRows(group))}
               </tbody>
             </table>
           </div>
@@ -1359,21 +1386,19 @@ const RemainingProducts = () => {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Barcode</th>
-                    <th>Product Name</th>
-                    <th>Type</th>
-                    <th className="text-right">Current Stock</th>
-                    <th className="text-right" title={`${stockGroup === 'maghsal' ? 'Used' : 'Sold'} since last stock check`}>
-                      {stockGroup === 'maghsal' ? 'Used Since Check' : 'Sold Since Check'}
-                    </th>
-                    <th className="text-right">Expected Remaining</th>
+                    {pendingSort.th('barcode', 'Barcode')}
+                    {pendingSort.th('name', 'Product Name')}
+                    {pendingSort.th('type', 'Type')}
+                    {pendingSort.th('current', 'Current Stock', { className: 'text-right' })}
+                    {pendingSort.th('movement', stockGroup === 'maghsal' ? 'Used Since Check' : 'Sold Since Check', { className: 'text-right', title: `${stockGroup === 'maghsal' ? 'Used' : 'Sold'} since last stock check (click to sort)` })}
+                    {pendingSort.th('expected', 'Expected Remaining', { className: 'text-right' })}
                     <th className="text-right">Counted Qty</th>
-                    <th>Status</th>
+                    {pendingSort.th('status', 'Status')}
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {pendingGroups.map(group => renderGroupRows(group, { pendingTab: true }))}
+                  {applySort(pendingGroups, pendingSort.sort, groupSortColumns(true)).map(group => renderGroupRows(group, { pendingTab: true }))}
                 </tbody>
               </table>
             </div>
@@ -1525,15 +1550,21 @@ const RemainingProducts = () => {
                     <table className="data-table">
                       <thead>
                         <tr>
-                          <th>Month</th>
-                          <th className="text-right">Opening Stock</th>
-                          <th className="text-right">Restocked</th>
-                          <th className="text-right">{movementHistoryLabel}</th>
-                          <th className="text-right">Closing Stock</th>
+                          {monthlySort.th('month', 'Month')}
+                          {monthlySort.th('opening', 'Opening Stock', { className: 'text-right' })}
+                          {monthlySort.th('restocked', 'Restocked', { className: 'text-right' })}
+                          {monthlySort.th('movement', movementHistoryLabel, { className: 'text-right' })}
+                          {monthlySort.th('closing', 'Closing Stock', { className: 'text-right' })}
                         </tr>
                       </thead>
                       <tbody>
-                        {monthlySummary.map(m => (
+                        {applySort(monthlySummary, monthlySort.sort, {
+                          month: (m) => m.key,
+                          opening: (m) => (m.openingKnown ? m.openingStock : null),
+                          restocked: (m) => m.restocked || 0,
+                          movement: (m) => (historyIsMaghsal ? m.used : m.sold) || 0,
+                          closing: (m) => (m.closingKnown ? m.closingStock : null),
+                        }).map(m => (
                           <tr key={m.key}>
                             <td><span style={{ fontWeight: 600 }}>{m.label}</span></td>
                             <td className="text-right">
@@ -1597,16 +1628,22 @@ const RemainingProducts = () => {
                     <table className="data-table">
                       <thead>
                         <tr>
-                          <th>Date</th>
-                          <th>Type</th>
-                          <th className="text-right">Qty Change</th>
-                          <th className="text-right">Stock After</th>
-                          <th>Status</th>
+                          {historyEntriesSort.th('date', 'Date')}
+                          {historyEntriesSort.th('type', 'Type')}
+                          {historyEntriesSort.th('qty', 'Qty Change', { className: 'text-right' })}
+                          {historyEntriesSort.th('stockAfter', 'Stock After', { className: 'text-right' })}
+                          {historyEntriesSort.th('status', 'Status')}
                           <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {displayedEntries.map((entry, i) => {
+                        {applySort(displayedEntries, historyEntriesSort.sort, {
+                          date: (e) => e.date,
+                          type: (e) => (e.isCheckEvent ? 'Stock Check' : e.type),
+                          qty: (e) => (e.isCheckEvent ? e.setTo : e.isInfoEvent ? null : e.qty),
+                          stockAfter: (e) => (!e.isInfoEvent && e.balanceKnown ? e.stockAfter : null),
+                          status: (e) => e.paymentStatus,
+                        }).map((entry, i) => {
                           const rowBg = entry.isCheckEvent
                             ? '#e8f5e9'
                             : entry.type === 'Held' ? '#fff8e1'
@@ -1826,14 +1863,19 @@ const RemainingProducts = () => {
             <table className="data-table archive-table">
               <thead>
                 <tr>
-                  <th>Barcode</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th className="text-right">Qty</th>
+                  {archivedProductsSort.th('barcode', 'Barcode')}
+                  {archivedProductsSort.th('name', 'Name')}
+                  {archivedProductsSort.th('type', 'Type')}
+                  {archivedProductsSort.th('quantity', 'Qty', { className: 'text-right' })}
                 </tr>
               </thead>
               <tbody>
-                {filteredArchivedProducts.map((product) => (
+                {applySort(filteredArchivedProducts, archivedProductsSort.sort, {
+                  barcode: (p) => getBatchCode(p),
+                  name: (p) => p.name,
+                  type: (p) => p.productType || 'General',
+                  quantity: (p) => Number(p.quantity ?? 0),
+                }).map((product) => (
                   <tr key={product.id}>
                     <td><span className="barcode-cell">{getBatchCode(product)}</span></td>
                     <td><span className="product-name-cell">{product.name || 'Unnamed'}</span></td>
@@ -1862,15 +1904,21 @@ const RemainingProducts = () => {
             <table className="data-table archive-table">
               <thead>
                 <tr>
-                  <th>Sold At</th>
-                  <th>Barcode</th>
-                  <th>Product</th>
-                  <th>Customer</th>
-                  <th className="text-right">Qty</th>
+                  {archivedSoldSort.th('date', 'Sold At')}
+                  {archivedSoldSort.th('barcode', 'Barcode')}
+                  {archivedSoldSort.th('product', 'Product')}
+                  {archivedSoldSort.th('customer', 'Customer')}
+                  {archivedSoldSort.th('quantity', 'Qty', { className: 'text-right' })}
                 </tr>
               </thead>
               <tbody>
-                {filteredArchivedSoldItems.map((item) => (
+                {applySort(filteredArchivedSoldItems, archivedSoldSort.sort, {
+                  date: (i) => i.dateScanned,
+                  barcode: (i) => i.barcode || i.productId,
+                  product: (i) => i.name || i.productName,
+                  customer: (i) => i.customerName || i.customer,
+                  quantity: (i) => parseFloat(i.quantity) || 0,
+                }).map((item) => (
                   <tr key={item.id}>
                     <td><span className="date-cell">{formatDate(item.dateScanned)}</span></td>
                     <td><span className="barcode-cell">{item.barcode || item.productId || 'N/A'}</span></td>
@@ -1900,16 +1948,23 @@ const RemainingProducts = () => {
             <table className="data-table archive-table">
               <thead>
                 <tr>
-                  <th>Checked At</th>
-                  <th>Barcode</th>
-                  <th>Product</th>
-                  <th>Status</th>
-                  <th className="text-right">System Qty</th>
-                  <th className="text-right">Counted Qty</th>
+                  {archivedChecksSort.th('date', 'Checked At')}
+                  {archivedChecksSort.th('barcode', 'Barcode')}
+                  {archivedChecksSort.th('product', 'Product')}
+                  {archivedChecksSort.th('status', 'Status')}
+                  {archivedChecksSort.th('system', 'System Qty', { className: 'text-right' })}
+                  {archivedChecksSort.th('counted', 'Counted Qty', { className: 'text-right' })}
                 </tr>
               </thead>
               <tbody>
-                {filteredArchivedChecks.map((check) => (
+                {applySort(filteredArchivedChecks, archivedChecksSort.sort, {
+                  date: (c) => c.reconfirmedAt || c.checkedAt,
+                  barcode: (c) => c.id,
+                  product: (c) => c.productName,
+                  status: (c) => c.status,
+                  system: (c) => Number(c.systemQuantity ?? 0),
+                  counted: (c) => c.countedQuantity,
+                }).map((check) => (
                   <tr key={check.id}>
                     <td><span className="date-cell">{formatDate(check.reconfirmedAt || check.checkedAt)}</span></td>
                     <td><span className="barcode-cell">{check.id}</span></td>
@@ -1949,17 +2004,25 @@ const RemainingProducts = () => {
           <table className="data-table archive-table">
             <thead>
               <tr>
-                <th>Checked At</th>
-                <th>Month</th>
-                <th>Barcode</th>
-                <th>Product</th>
-                <th>Status</th>
-                <th className="text-right">System Qty</th>
-                <th className="text-right">Counted Qty</th>
+                {archivedHistorySort.th('date', 'Checked At')}
+                {archivedHistorySort.th('month', 'Month')}
+                {archivedHistorySort.th('barcode', 'Barcode')}
+                {archivedHistorySort.th('product', 'Product')}
+                {archivedHistorySort.th('status', 'Status')}
+                {archivedHistorySort.th('system', 'System Qty', { className: 'text-right' })}
+                {archivedHistorySort.th('counted', 'Counted Qty', { className: 'text-right' })}
               </tr>
             </thead>
             <tbody>
-              {filteredArchivedHistory.map((entry) => (
+              {applySort(filteredArchivedHistory, archivedHistorySort.sort, {
+                date: (e) => e.checkedAt,
+                month: (e) => e.month,
+                barcode: (e) => e.productId,
+                product: (e) => e.productName,
+                status: (e) => e.status,
+                system: (e) => Number(e.systemQuantity ?? 0),
+                counted: (e) => e.countedQuantity,
+              }).map((entry) => (
                 <tr key={entry.id}>
                   <td><span className="date-cell">{formatDate(entry.checkedAt)}</span></td>
                   <td><span className="type-cell">{entry.month}</span></td>
@@ -2010,14 +2073,19 @@ const RemainingProducts = () => {
                   <table className="data-table archive-table">
                     <thead>
                       <tr>
-                        <th>Archived At</th>
-                        <th className="text-right">Products</th>
-                        <th className="text-right">Sold Items</th>
-                        <th className="text-right">Pending Checks</th>
+                        {archivesListSort.th('date', 'Archived At')}
+                        {archivesListSort.th('products', 'Products', { className: 'text-right' })}
+                        {archivesListSort.th('sold', 'Sold Items', { className: 'text-right' })}
+                        {archivesListSort.th('pending', 'Pending Checks', { className: 'text-right' })}
                       </tr>
                     </thead>
                     <tbody>
-                      {archivesData.map((archive) => (
+                      {applySort(archivesData, archivesListSort.sort, {
+                        date: (a) => a.archivedAt,
+                        products: (a) => a.summary?.productsArchived,
+                        sold: (a) => a.summary?.soldItemsArchived,
+                        pending: (a) => a.summary?.pendingChecksArchived,
+                      }).map((archive) => (
                         <tr
                           key={archive.key}
                           onClick={() => setSelectedArchiveId(archive.key)}

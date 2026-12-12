@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { database } from '../Auth/firebase';
@@ -1261,6 +1262,21 @@ const OilSoldItems = () => {
     ? `${formatMonthDisplay(parseInt(monthFilter, 10))} Profit`
     : 'Filtered Profit';
 
+  const { sorted: sortedItems, th } = useTableSort(filteredItems, {
+    date: (i) => i.dateScanned,
+    customer: (i) => i.customerName,
+    product: (i) => i.name,
+    type: (i) => getItemProductType(i),
+    quantity: (i) => toNumber(i.quantity),
+    sellPrice: (i) => getItemProfitMetrics(i).unitSellPrice,
+    buyPrice: (i) => getItemProfitMetrics(i).unitPurchasePrice,
+    remark: (i) => i.remark,
+    totalCost: (i) => getItemProfitMetrics(i).revenue,
+    profit: (i) => getItemProfitMetrics(i).totalProfitAmount,
+    status: (i) => i.paymentStatus,
+    datePaid: (i) => (i.paymentStatus === 'Paid' ? i.datePaid : ''),
+  });
+
   return (
     <div className="page-shell sold-items-container">
       {/* Header */}
@@ -1612,24 +1628,24 @@ const OilSoldItems = () => {
                 <th style={{ width: 32 }}>
                   <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} title="Select all" />
                 </th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Product</th>
-                <th>Type</th>
-                <th>Quantity</th>
-                <th>Sell Price</th>
-                <th>Purchasing Price</th>
-                <th>Remarks</th>
-                <th>Total Cost</th>
-                <th>Profit</th>
-                <th>Payment Status</th>
-                <th>Date Paid</th>
+                {th('date', 'Date')}
+                {th('customer', 'Customer')}
+                {th('product', 'Product')}
+                {th('type', 'Type')}
+                {th('quantity', 'Quantity')}
+                {th('sellPrice', 'Sell Price')}
+                {th('buyPrice', 'Purchasing Price')}
+                {th('remark', 'Remarks')}
+                {th('totalCost', 'Total Cost')}
+                {th('profit', 'Profit')}
+                {th('status', 'Payment Status')}
+                {th('datePaid', 'Date Paid')}
                 <th>Actions</th>
                 <th>Check</th>
               </tr>
             </thead>
             <tbody>
-              {filteredItems.map((item) => {
+              {sortedItems.map((item) => {
                 const rowMetrics = getItemProfitMetrics(item);
                 return (
                 <tr key={item.id} className={checkedItems.includes(item.id) ? 'checked-row' : ''}>

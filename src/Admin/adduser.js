@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { database, app as primaryApp, auth } from '../Auth/firebase';
 import { ref, get, set, update } from 'firebase/database';
@@ -229,6 +230,13 @@ const AddUser = () => {
     }
   };
 
+  const { sorted: sortedUsers, th } = useTableSort(users, {
+    name: (u) => u.name,
+    email: (u) => u.email,
+    role: (u) => (normalizeRole(u.role) === 'admin' ? 'Admin' : 'User'),
+    status: (u) => (normalizeStatus(u.status) === 'inactive' ? 'Inactive' : 'Active'),
+  });
+
   return (
     <div className="page-shell">
       <PageHeader title="User Management" subtitle="Add and manage system users" />
@@ -351,30 +359,10 @@ const AddUser = () => {
           <table className="data-table">
             <thead>
               <tr>
-                <th>
-                  <div className="table-header-cell">
-                    <span className="header-icon"><IconUser /></span>
-                    Name
-                  </div>
-                </th>
-                <th>
-                  <div className="table-header-cell">
-                    <span className="header-icon"><IconMail /></span>
-                    Email
-                  </div>
-                </th>
-                <th>
-                  <div className="table-header-cell">
-                    <span className="header-icon"><IconSettings /></span>
-                    Role
-                  </div>
-                </th>
-                <th>
-                  <div className="table-header-cell">
-                    <span className="header-icon"><IconSettings /></span>
-                    Status
-                  </div>
-                </th>
+                {th('name', <><span className="header-icon"><IconUser /></span>Name</>)}
+                {th('email', <><span className="header-icon"><IconMail /></span>Email</>)}
+                {th('role', <><span className="header-icon"><IconSettings /></span>Role</>)}
+                {th('status', <><span className="header-icon"><IconSettings /></span>Status</>)}
                 <th>
                   <div className="table-header-cell">
                     <span className="header-icon"><IconSettings /></span>
@@ -384,7 +372,7 @@ const AddUser = () => {
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
+              {sortedUsers.map((user) => (
                 <tr key={user.id} className="table-row">
                   <td>
                     <div className="user-cell">

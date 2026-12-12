@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSortState, applySort } from '../utils/tableSort';
 import { ref, get } from 'firebase/database';
 import { database } from '../Auth/firebase';
 import '../CSS/admin.css';
@@ -161,6 +162,14 @@ const Archives = () => {
   const stockCount = archives.filter((archive) => archive.type === 'stock').length;
   const productCount = archives.filter((archive) => archive.type === 'product').length;
 
+  // Click-to-sort state for each table on this page.
+  const archivesSort = useSortState();
+  const productsSort = useSortState();
+  const soldSort = useSortState();
+  const checksSort = useSortState();
+  const historySort = useSortState();
+  const checkStatus = (c) => (c.status === 'pending' ? 'Pending' : 'Accurate');
+
   const renderDetails = () => {
     if (detailLoading) {
       return <div style={{ padding: 28, textAlign: 'center', color: '#888' }}>🔄 Loading details...</div>;
@@ -285,14 +294,19 @@ const Archives = () => {
             <table className="data-table archive-table">
               <thead>
                 <tr>
-                  <th>Barcode</th>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th className="text-right">{qtyLabel}</th>
+                  {productsSort.th('barcode', 'Barcode')}
+                  {productsSort.th('name', 'Name')}
+                  {productsSort.th('type', 'Type')}
+                  {productsSort.th('quantity', qtyLabel, { className: 'text-right' })}
                 </tr>
               </thead>
               <tbody>
-                {filteredProducts.map((product) => (
+                {applySort(filteredProducts, productsSort.sort, {
+                  barcode: (p) => getBatchCode(p),
+                  name: (p) => p.name,
+                  type: (p) => p.productType || 'General',
+                  quantity: (p) => Number(p.quantity ?? 0),
+                }).map((product) => (
                   <tr key={product.id}>
                     <td><span className="barcode-cell">{getBatchCode(product)}</span></td>
                     <td><span className="product-name-cell">{product.name || 'Unnamed'}</span></td>
@@ -321,15 +335,21 @@ const Archives = () => {
             <table className="data-table archive-table">
               <thead>
                 <tr>
-                  <th>Sold At</th>
-                  <th>Barcode</th>
-                  <th>Product</th>
-                  <th>Customer</th>
-                  <th className="text-right">Qty</th>
+                  {soldSort.th('date', 'Sold At')}
+                  {soldSort.th('barcode', 'Barcode')}
+                  {soldSort.th('product', 'Product')}
+                  {soldSort.th('customer', 'Customer')}
+                  {soldSort.th('quantity', 'Qty', { className: 'text-right' })}
                 </tr>
               </thead>
               <tbody>
-                {filteredSoldItems.map((item) => (
+                {applySort(filteredSoldItems, soldSort.sort, {
+                  date: (i) => i.dateScanned,
+                  barcode: (i) => i.barcode || i.productId,
+                  product: (i) => i.name || i.productName,
+                  customer: (i) => i.customerName || i.customer,
+                  quantity: (i) => parseFloat(i.quantity) || 0,
+                }).map((item) => (
                   <tr key={item.id}>
                     <td><span className="date-cell">{formatDateTime(item.dateScanned)}</span></td>
                     <td><span className="barcode-cell">{item.barcode || item.productId || 'N/A'}</span></td>
@@ -359,16 +379,23 @@ const Archives = () => {
             <table className="data-table archive-table">
               <thead>
                 <tr>
-                  <th>Checked At</th>
-                  <th>Barcode</th>
-                  <th>Product</th>
-                  <th>Status</th>
-                  <th className="text-right">System Qty</th>
-                  <th className="text-right">Counted Qty</th>
+                  {checksSort.th('date', 'Checked At')}
+                  {checksSort.th('barcode', 'Barcode')}
+                  {checksSort.th('product', 'Product')}
+                  {checksSort.th('status', 'Status')}
+                  {checksSort.th('system', 'System Qty', { className: 'text-right' })}
+                  {checksSort.th('counted', 'Counted Qty', { className: 'text-right' })}
                 </tr>
               </thead>
               <tbody>
-                {filteredChecks.map((check) => (
+                {applySort(filteredChecks, checksSort.sort, {
+                  date: (c) => c.reconfirmedAt || c.checkedAt,
+                  barcode: (c) => c.id,
+                  product: (c) => c.productName,
+                  status: checkStatus,
+                  system: (c) => Number(c.systemQuantity ?? 0),
+                  counted: (c) => c.countedQuantity,
+                }).map((check) => (
                   <tr key={check.id}>
                     <td><span className="date-cell">{formatDateTime(check.reconfirmedAt || check.checkedAt)}</span></td>
                     <td><span className="barcode-cell">{check.id}</span></td>
@@ -408,17 +435,25 @@ const Archives = () => {
           <table className="data-table archive-table">
             <thead>
               <tr>
-                <th>Checked At</th>
-                <th>Month</th>
-                <th>Barcode</th>
-                <th>Product</th>
-                <th>Status</th>
-                <th className="text-right">System Qty</th>
-                <th className="text-right">Counted Qty</th>
+                {historySort.th('date', 'Checked At')}
+                {historySort.th('month', 'Month')}
+                {historySort.th('barcode', 'Barcode')}
+                {historySort.th('product', 'Product')}
+                {historySort.th('status', 'Status')}
+                {historySort.th('system', 'System Qty', { className: 'text-right' })}
+                {historySort.th('counted', 'Counted Qty', { className: 'text-right' })}
               </tr>
             </thead>
             <tbody>
-              {filteredHistoryEntries.map((entry) => (
+              {applySort(filteredHistoryEntries, historySort.sort, {
+                date: (e) => e.checkedAt,
+                month: (e) => e.month,
+                barcode: (e) => e.productId,
+                product: (e) => e.productName,
+                status: (e) => (e.status === 'accurate' ? 'Accurate' : 'Inaccurate'),
+                system: (e) => Number(e.systemQuantity ?? 0),
+                counted: (e) => e.countedQuantity,
+              }).map((entry) => (
                 <tr key={entry.id}>
                   <td><span className="date-cell">{formatDateTime(entry.checkedAt)}</span></td>
                   <td><span className="type-cell">{entry.month}</span></td>
@@ -628,14 +663,19 @@ const Archives = () => {
                 <table className="data-table archive-table">
                   <thead>
                     <tr>
-                      <th>Type</th>
-                      <th>Archived At</th>
-                      <th className="text-right">Products</th>
-                      <th className="text-right">Sold Items</th>
+                      {archivesSort.th('type', 'Type')}
+                      {archivesSort.th('date', 'Archived At')}
+                      {archivesSort.th('products', 'Products', { className: 'text-right' })}
+                      {archivesSort.th('sold', 'Sold Items', { className: 'text-right' })}
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredArchives.map((archive) => (
+                    {applySort(filteredArchives, archivesSort.sort, {
+                      type: (a) => (a.type === 'stock' ? 'Stock' : 'Product'),
+                      date: (a) => a.archivedAt,
+                      products: (a) => Number(a.productsArchived ?? 0),
+                      sold: (a) => a.soldItemsArchived,
+                    }).map((archive) => (
                       <tr
                         key={archive.id}
                         onClick={() => setSelectedArchiveId(archive.id)}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { database } from '../Auth/firebase';
 import { ref, get, update, onValue, push } from 'firebase/database';
 import { UserContext } from '../Auth/userContext';
@@ -901,6 +902,19 @@ const Maghsal = () => {
   };
 
   // ── Render ───────────────────────────────────────
+  const { sorted: sortedEntries, th } = useTableSort(filtered, {
+    date: (e) => e.date,
+    customer: (e) => customerNameOf(e),
+    service: (e) => e.serviceCategory,
+    product: (e) => e.category || 'Unspecified',
+    quantity: (e) => (Array.isArray(e.consumablesUsed) && e.consumablesUsed[0]
+      ? toNumber(e.consumablesUsed[0].quantity)
+      : (e.quantity != null ? toNumber(e.quantity) : null)),
+    charges: (e) => entryTotals(e).servicePrice,
+    status: (e) => e.paymentStatus,
+    remark: (e) => e.remark,
+  });
+
   return (
     <div className="page-shell maghsal-container">
       <PageHeader
@@ -1114,20 +1128,20 @@ const Maghsal = () => {
                 <th style={{ width: 32 }}>
                   <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} title="Select all" />
                 </th>
-                <th>Date</th>
-                <th>Customer</th>
-                <th>Service</th>
-                <th>Product</th>
-                <th className="text-right">Qty</th>
-                <th className="text-right">Charges</th>
-                <th>Status</th>
-                <th>Remarks</th>
+                {th('date', 'Date')}
+                {th('customer', 'Customer')}
+                {th('service', 'Service')}
+                {th('product', 'Product')}
+                {th('quantity', 'Qty', { className: 'text-right' })}
+                {th('charges', 'Charges', { className: 'text-right' })}
+                {th('status', 'Status')}
+                {th('remark', 'Remarks')}
                 <th>Actions</th>
                 <th>Check</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((e) => {
+              {sortedEntries.map((e) => {
                 const m = entryTotals(e);
                 return (
                   <tr key={e.id} className={selectedIds.includes(e.id) ? 'checked-row' : (checkedItems.includes(e.id) ? 'checked-row' : '')}>

@@ -767,6 +767,7 @@
 // export default BarcodeScanner;
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useTableSort } from '../utils/tableSort';
 import { BrowserMultiFormatReader } from '@zxing/library';
 import { database, auth } from '../Auth/firebase';
 import { ref, get, update, child, push, onValue, off, query, orderByChild, startAt, limitToLast } from "firebase/database";
@@ -1445,6 +1446,18 @@ const BarcodeScanner = () => {
     })
     : null;
 
+  const scannedTable = useTableSort(scannedItems, {
+    barcode: (i) => i.barcode,
+    product: (i) => i.name,
+    customer: (i) => i.customerName,
+    quantity: (i) => parseFloat(i.quantity) || 0,
+    total: (i) => parseFloat(i.totalCost) || 0,
+    profit: (i) => calculateSaleProfit(i).profit,
+    status: (i) => (i.paymentStatus === 'Paid' ? 'Paid' : i.paymentStatus === 'Stock' ? 'Stock' : 'Unpaid'),
+    time: (i) => i.dateScanned,
+    remark: (i) => i.remark,
+  });
+
   if (!user) {
     return <div className="loading-message">Please log in to continue...</div>;
   }
@@ -1841,60 +1854,15 @@ const BarcodeScanner = () => {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconBarChart /></span>
-                          Barcode
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconTag /></span>
-                          Product
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconUser /></span>
-                          Customer
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconHash /></span>
-                          Qty
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconDollarSign /></span>
-                          Total
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconTrendingUp /></span>
-                          Profit
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconCreditCard /></span>
-                          Status
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconCalendar /></span>
-                          Time
-                        </div>
-                      </th>
-                      <th>
-                        <div className="table-header-cell">
-                          <span className="header-icon"><IconFileText /></span>
-                          Remarks
-                        </div>
-                      </th>
+                      {scannedTable.th('barcode', <><span className="header-icon"><IconBarChart /></span>Barcode</>)}
+                      {scannedTable.th('product', <><span className="header-icon"><IconTag /></span>Product</>)}
+                      {scannedTable.th('customer', <><span className="header-icon"><IconUser /></span>Customer</>)}
+                      {scannedTable.th('quantity', <><span className="header-icon"><IconHash /></span>Qty</>)}
+                      {scannedTable.th('total', <><span className="header-icon"><IconDollarSign /></span>Total</>)}
+                      {scannedTable.th('profit', <><span className="header-icon"><IconTrendingUp /></span>Profit</>)}
+                      {scannedTable.th('status', <><span className="header-icon"><IconCreditCard /></span>Status</>)}
+                      {scannedTable.th('time', <><span className="header-icon"><IconCalendar /></span>Time</>)}
+                      {scannedTable.th('remark', <><span className="header-icon"><IconFileText /></span>Remarks</>)}
                       <th>
                         <div className="table-header-cell">
                           <span className="header-icon"><IconSettings /></span>
@@ -1904,7 +1872,7 @@ const BarcodeScanner = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {scannedItems.map((item, index) => {
+                    {scannedTable.sorted.map((item, index) => {
                       const metrics = calculateSaleProfit(item);
                       return (
                       <tr key={`${item.barcode}-${item.dateScanned}-${index}`}>

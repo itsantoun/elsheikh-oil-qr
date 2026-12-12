@@ -1,4 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { useSortState, applySort } from '../utils/tableSort';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { database } from '../Auth/firebase';
@@ -331,6 +332,12 @@ const MaghsalReports = () => {
     setDateFrom(first); setDateTo(todayISO());
   };
 
+  // Click-to-sort state for each table (columns sort by the row field of the
+  // same name).
+  const periodSort = useSortState();
+  const statementSort = useSortState();
+  const categorySort = useSortState();
+
   return (
     <div className="page-shell">
       {/* Header */}
@@ -427,13 +434,13 @@ const MaghsalReports = () => {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Category</th>
-                      <th className="text-right">Entries</th>
-                      <th className="text-right">Total</th>
+                      {periodSort.th('category', 'Category')}
+                      {periodSort.th('count', 'Entries', { className: 'text-right' })}
+                      {periodSort.th('total', 'Total', { className: 'text-right' })}
                     </tr>
                   </thead>
                   <tbody>
-                    {periodSummary.byCategory.map((c) => (
+                    {applySort(periodSummary.byCategory, periodSort.sort).map((c) => (
                       <tr key={c.category}>
                         <td>{c.category}</td>
                         <td className="text-right">{c.count}</td>
@@ -467,17 +474,17 @@ const MaghsalReports = () => {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>Category</th>
-                      <th className="text-right">Service</th>
-                      <th className="text-right">Goods</th>
-                      <th className="text-right">Total</th>
-                      <th>Status</th>
-                      <th className="text-right">Running</th>
+                      {statementSort.th('date', 'Date')}
+                      {statementSort.th('category', 'Category')}
+                      {statementSort.th('service', 'Service', { className: 'text-right' })}
+                      {statementSort.th('goods', 'Goods', { className: 'text-right' })}
+                      {statementSort.th('total', 'Total', { className: 'text-right' })}
+                      {statementSort.th('status', 'Status')}
+                      {statementSort.th('running', 'Running', { className: 'text-right' })}
                     </tr>
                   </thead>
                   <tbody>
-                    {customerStatement.rows.map((r) => (
+                    {applySort(customerStatement.rows, statementSort.sort).map((r) => (
                       <tr key={r.id}>
                         <td>{formatDate(r.date)}</td>
                         <td>{r.category}</td>
@@ -516,15 +523,15 @@ const MaghsalReports = () => {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Category</th>
-                    <th className="text-right">Entries</th>
-                    <th className="text-right">Service</th>
-                    <th className="text-right">Goods</th>
-                    <th className="text-right">Total</th>
+                    {categorySort.th('category', 'Category')}
+                    {categorySort.th('count', 'Entries', { className: 'text-right' })}
+                    {categorySort.th('service', 'Service', { className: 'text-right' })}
+                    {categorySort.th('goods', 'Goods', { className: 'text-right' })}
+                    {categorySort.th('total', 'Total', { className: 'text-right' })}
                   </tr>
                 </thead>
                 <tbody>
-                  {categoryBreakdown.map((c) => (
+                  {applySort(categoryBreakdown, categorySort.sort).map((c) => (
                     <tr key={c.category}>
                       <td>{c.category}</td>
                       <td className="text-right">{c.count}</td>
